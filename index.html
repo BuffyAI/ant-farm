@@ -257,13 +257,14 @@
 
     // ---------- surface decor: plants, grass, stones ----------
     const leafMats = [0x3f8f3a, 0x4fa347, 0x2f7a34].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75 }));
+    const decorSph = new THREE.SphereGeometry(1, 10, 8);
     function addPlant(px, pz, h, sc) {
       const grp = new THREE.Group();
       const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.022 * sc, 0.035 * sc, h, 6),
         new THREE.MeshStandardMaterial({ color: 0x4b7a2f, roughness: 0.8 }));
       stem.position.y = h / 2; grp.add(stem);
       for (let i = 0; i < 5; i++) {
-        const leaf = new THREE.Mesh(G_SPH, leafMats[i % 3]);
+        const leaf = new THREE.Mesh(decorSph, leafMats[i % 3]);
         const a = i * 1.35 + px;
         leaf.scale.set(0.2 * sc, 0.045 * sc, 0.09 * sc);
         leaf.position.set(Math.cos(a) * 0.13 * sc, h * (0.32 + 0.14 * i), Math.sin(a) * 0.13 * sc);
@@ -271,7 +272,7 @@
         leaf.rotation.z = 0.35;
         grp.add(leaf);
       }
-      const top = new THREE.Mesh(G_SPH, leafMats[1]);
+      const top = new THREE.Mesh(decorSph, leafMats[1]);
       top.scale.set(0.13 * sc, 0.06 * sc, 0.13 * sc); top.position.y = h + 0.02; grp.add(top);
       grp.position.set(px, SURF_Y - 0.02, pz);
       grp.rotation.z = (px * 0.06) % 0.2;
