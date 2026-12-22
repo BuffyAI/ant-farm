@@ -33,7 +33,7 @@
 <body>
   <div id="top">
     <h1>ANT FARM</h1>
-    <div id="stats"><span>Food stored: <b id="stored">0</b></span><span>Ants: <b id="ants">0</b></span></div>
+    <div id="stats"><span>Food: <b id="stored">0</b></span><span>Grains dug: <b id="dug">0</b></span><span>Ants: <b id="ants">0</b></span></div>
   </div>
   <div id="toast"></div>
   <div id="bar">
@@ -43,8 +43,9 @@
       <button class="food" data-t="leaf"><span class="dot" style="background:#5aa63a"></span>Leaf</button>
       <button class="food" data-t="apple"><span class="dot" style="background:#c8241c"></span>Apple</button>
       <button class="food" data-t="seed"><span class="dot" style="background:#9a6a3a"></span>Seed</button>
+      <button class="food" id="digBtn" style="border-color:rgba(150,200,255,.55)"><span class="dot" style="background:#9ad0ff"></span>Dig!</button>
     </div>
-    <div id="hint">Tap the sand to drop food · drag to look around</div>
+    <div id="hint">Tap the sand to drop food · drag to look around · ants dig sand on their own</div>
   </div>
 
   <script type="module">
@@ -254,6 +255,83 @@
     sand.position.y = SURF_Y - 0.07;
     scene.add(sand);
 
+    // ---------- surface decor: plants, grass, stones ----------
+    const leafMats = [0x3f8f3a, 0x4fa347, 0x2f7a34].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75 }));
+    function addPlant(px, pz, h, sc) {
+      const grp = new THREE.Group();
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.022 * sc, 0.035 * sc, h, 6),
+        new THREE.MeshStandardMaterial({ color: 0x4b7a2f, roughness: 0.8 }));
+      stem.position.y = h / 2; grp.add(stem);
+      for (let i = 0; i < 5; i++) {
+        const leaf = new THREE.Mesh(G_SPH, leafMats[i % 3]);
+        const a = i * 1.35 + px;
+        leaf.scale.set(0.2 * sc, 0.045 * sc, 0.09 * sc);
+        leaf.position.set(Math.cos(a) * 0.13 * sc, h * (0.32 + 0.14 * i), Math.sin(a) * 0.13 * sc);
+        leaf.rotation.y = -a;
+        leaf.rotation.z = 0.35;
+        grp.add(leaf);
+      }
+      const top = new THREE.Mesh(G_SPH, leafMats[1]);
+      top.scale.set(0.13 * sc, 0.06 * sc, 0.13 * sc); top.position.y = h + 0.02; grp.add(top);
+      grp.position.set(px, SURF_Y - 0.02, pz);
+      grp.rotation.z = (px * 0.06) % 0.2;
+      scene.add(grp);
+    }
+    addPlant(-4.3, -0.85, 1.15, 1.0);
+    addPlant(1.1, -1.0, 0.85, 0.85);
+    addPlant(4.35, -0.9, 1.05, 0.95);
+    addPlant(-1.2, -1.15, 0.6, 0.7);
+    // grass tufts along the back edge
+    const grassMat = new THREE.MeshStandardMaterial({ color: 0x5c9a3c, roughness: 0.8, side: THREE.DoubleSide });
+    for (let i = 0; i < 14; i++) {
+      const gx0 = -4.5 + i * 0.66 + (i % 2) * 0.2, gz0 = -1.35 + (i % 3) * 0.1;
+      for (let b = 0; b < 3; b++) {
+        const blade = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.22 + (b % 2) * 0.1, 4), grassMat);
+        blade.position.set(gx0 + (b - 1) * 0.05, SURF_Y + 0.13, gz0 + (b % 2) * 0.04);
+        blade.rotation.z = (b - 1) * 0.3;
+        scene.add(blade);
+      }
+    }
+    // little stones
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x9a8f80, roughness: 0.9 });
+    for (const [sx, sy, sz, ss] of [[-1.9, 0.11, -0.8, 0.16], [2.6, 0.09, -1.25, 0.13], [0.2, 0.08, -0.7, 0.11], [-3.1, 0.1, -1.2, 0.14]]) {
+      const st = new THREE.Mesh(new THREE.DodecahedronGeometry(ss, 0), stoneMat);
+      st.position.set(sx, SURF_Y + sy * 0.7, sz); st.rotation.set(sx, sz, 0.4); scene.add(st);
+    }
+
+    // ---------- individual sand grains ----------
+    const GRAIN_N = 520;
+    const grainMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.042, 0),
+      new THREE.MeshStandardMaterial({ color: 0xe2c48e, roughness: 0.95 }), GRAIN_N);
+    grainMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(grainMesh);
+    const gx = new Float32Array(GRAIN_N), gz = new Float32Array(GRAIN_N), gs = new Uint8Array(GRAIN_N);
+    const dummyM = new THREE.Object3D();
+    const grnd = rnd(2024);
+    function setGrainMatrix(i, x, y, z, sc, ry) {
+      dummyM.position.set(x, y, z);
+      dummyM.rotation.set(0.4 * (i % 3), ry, 0.3 * (i % 2));
+      dummyM.scale.setScalar(sc);
+      dummyM.updateMatrix();
+      grainMesh.setMatrixAt(i, dummyM.matrix);
+      grainMesh.instanceMatrix.needsUpdate = true;
+    }
+    for (let i = 0; i < GRAIN_N; i++) {
+      gx[i] = -4.75 + grnd() * 9.5;
+      gz[i] = -1.45 + grnd() * 2.9;
+      gs[i] = 0;
+      setGrainMatrix(i, gx[i], SURF_Y + 0.025 + grnd() * 0.03, gz[i], 0.7 + grnd() * 0.7, grnd() * 3);
+    }
+    let dug = 0, moundCount = 0;
+    const DIG_Z = 0.45, DIG_X0 = -3.9, DIG_X1 = -2.4;
+    const MOUND_X = 3.2, MOUND_Z = 0.55;
+    // the dark pit under the dig site grows as grains are removed
+    const pit = new THREE.Mesh(new THREE.CircleGeometry(0.55, 24),
+      new THREE.MeshBasicMaterial({ color: 0x4a3620, transparent: true, opacity: 0.0, depthWrite: false }));
+    pit.rotation.x = -Math.PI / 2;
+    pit.position.set((DIG_X0 + DIG_X1) / 2, SURF_Y + 0.006, DIG_Z);
+    scene.add(pit);
+
     // wooden base
     const wood = new THREE.Mesh(new THREE.BoxGeometry(TW + 0.9, 0.6, TD + 0.8),
       new THREE.MeshStandardMaterial({ color: 0x6b4326, roughness: 0.7 }));
@@ -389,7 +467,7 @@
     // ---------- ants ----------
     let ants = [], stored = 0;
     const el = {
-      stored: document.getElementById('stored'), ants: document.getElementById('ants'),
+      stored: document.getElementById('stored'), ants: document.getElementById('ants'), dug: document.getElementById('dug'),
       toast: document.getElementById('toast'), hint: document.getElementById('hint'),
     };
     let toastT = 0;
@@ -402,7 +480,7 @@
       const ant = {
         g: built.root, tilt: built.tilt, x, y, node, path: [], state: state || 'wander',
         ang: Math.random() * 6.28, wait: Math.random() * 1.5, onSurface: false, sdir: 1,
-        carry: null, targetFood: null, wob: Math.random() * 6.28,
+        carry: null, targetFood: null, wob: Math.random() * 6.28, job: null, digX: 0, grainIdx: -1,
       };
       ants.push(ant);
       el.ants.textContent = String(ants.length);
@@ -433,6 +511,18 @@
       return n;
     }
 
+    function sendDiggers(n) {
+      const free = ants.filter(a => a.state === 'wander' && !a.onSurface && !a.job);
+      free.sort(() => Math.random() - 0.5);
+      let sent = 0;
+      for (const a of free) {
+        if (sent >= n) break;
+        routeTo(a, 0);
+        a.state = 'fetch'; a.job = 'dig'; a.digX = DIG_X0 + Math.random() * (DIG_X1 - DIG_X0); a.wait = 0; sent++;
+      }
+      return sent;
+    }
+
     // ---------- drop food ----------
     function dropFood(type, x, z) {
       const d = FOOD[type];
@@ -444,13 +534,13 @@
       scene.add(m);
       foods.push(food);
       // send a few ants to fetch it
-      const free = ants.filter(a => a.state === 'wander' && !a.onSurface);
+      const free = ants.filter(a => a.state === 'wander' && !a.onSurface && !a.job);
       free.sort(() => Math.random() - 0.5);
       let sent = 0;
       for (const a of free) {
         if (sent >= 3) break;
         routeTo(a, 0);
-        a.state = 'fetch'; a.targetFood = food; a.wait = 0; sent++;
+        a.state = 'fetch'; a.job = 'food'; a.targetFood = food; a.wait = 0; sent++;
       }
       if (sent === 0) toast('All ants are busy. It will be found.', 1.6);
     }
@@ -488,16 +578,23 @@
 
     // food buttons
     document.querySelectorAll('.food').forEach((btn) => {
+      if (btn.id === 'digBtn') return;
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         selectedType = btn.dataset.t;
-        document.querySelectorAll('.food').forEach(b => b.classList.toggle('on', b === btn));
+        document.querySelectorAll('.food').forEach(b => b.classList.toggle('on', b === btn && b.id !== 'digBtn'));
       });
+    });
+    document.getElementById('digBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const n = sendDiggers(2);
+      if (n === 0) toast('All ants are busy right now.', 1.6);
+      else toast('Dig! The ants are grabbing grains of sand.', 1.8);
     });
 
     // ---------- update ----------
     const clock = new THREE.Clock();
-    let t = 0;
+    let t = 0, digTimer = 4;
 
     function updateAnt(ant, dt) {
       const g = ant.g;
@@ -509,8 +606,10 @@
         }
         let tx = 0;
         if (ant.state === 'surfaceGo') {
-          const f = ant.targetFood;
-          tx = (f && !f.taken && f.landed) ? f.x : 0;
+          if (ant.job === 'dig') tx = ant.digX;
+          else { const f = ant.targetFood; tx = (f && !f.taken && f.landed) ? f.x : 0; }
+        } else if (ant.state === 'surfaceBack') {
+          if (ant.job === 'dig' && ant.grainIdx >= 0) tx = MOUND_X;
         }
         const sp = ant.carry ? 1.0 : 1.35;
         const dx = tx - ant.x;
@@ -519,23 +618,53 @@
           ant.x += Math.sign(dx) * Math.min(Math.abs(dx), sp * dt);
           ant.wob += dt * 22;
         } else if (ant.state === 'surfaceGo') {
-          const f = ant.targetFood;
-          if (f && !f.taken && f.landed) {
-            f.taken = true; f.carrier = ant; ant.carry = f;
-            f.mesh.scale.multiplyScalar(0.72);
+          if (ant.job === 'dig') {
+            // grab the nearest loose grain of sand
+            let best = -1, bd = 0.6;
+            for (let i = 0; i < GRAIN_N; i++) {
+              if (gs[i] !== 0) continue;
+              const ddx = gx[i] - ant.x, ddz = gz[i] - 0.35;
+              const d = Math.hypot(ddx, ddz * 1.2);
+              if (d < bd) { bd = d; best = i; }
+            }
+            if (best >= 0) { ant.grainIdx = best; gs[best] = 1; }
+          } else {
+            const f = ant.targetFood;
+            if (f && !f.taken && f.landed) { f.taken = true; f.carrier = ant; ant.carry = f; f.mesh.scale.multiplyScalar(0.72); }
           }
           ant.state = 'surfaceBack';
         } else {
-          // at the entrance: climb back down
-          ant.onSurface = false; ant.state = 'deliver';
-          ant.node = 0; ant.x = NODES[0][0]; ant.y = NODES[0][1];
-          ant.path = bfs(0, 7);
-          ant.tilt.rotation.x = Math.PI / 2;
-          ant.ang = -Math.PI / 2;
+          // at the end of a surfaceBack walk
+          if (ant.job === 'dig' && ant.grainIdx >= 0) {
+            // drop the grain on the growing mound
+            const i = ant.grainIdx; ant.grainIdx = -1;
+            const row = Math.floor(moundCount / 9), col = moundCount % 9;
+            const mx = MOUND_X + (col - 4) * 0.062 + (Math.random() - 0.5) * 0.03;
+            const mz = MOUND_Z + ((row % 3) - 1) * 0.075 + (Math.random() - 0.5) * 0.03;
+            const my = SURF_Y + 0.05 + row * 0.045 + Math.random() * 0.012;
+            setGrainMatrix(i, mx, my, mz, 0.8 + Math.random() * 0.4, Math.random() * 3);
+            gs[i] = 2; moundCount++;
+            dug++; el.dug.textContent = String(dug);
+            pit.material.opacity = Math.min(0.85, dug * 0.035);
+            pit.scale.setScalar(0.7 + Math.min(0.9, dug * 0.04));
+            if (dug === 1) toast('They are digging up grains of sand and piling them on the mound!', 2.6);
+          } else {
+            // go back down into the tunnels
+            ant.onSurface = false; ant.y = NODES[0][1]; ant.x = NODES[0][0];
+            ant.tilt.rotation.x = Math.PI / 2; ant.ang = -Math.PI / 2;
+            if (ant.job === 'food' && ant.carry) {
+              ant.state = 'deliver'; ant.node = 0; ant.path = bfs(0, 7);
+            } else {
+              ant.job = null; ant.state = 'wander'; ant.node = 0;
+              const dest = pickDest(ant);
+              ant.path = dest === 0 ? [] : bfs(0, dest);
+            }
+          }
         }
-        // place on surface
+        // place on the sand
         g.position.set(ant.x, ant.y + 0.06, 0.35);
         g.rotation.y = ant.sdir > 0 ? 0 : Math.PI;
+        if (ant.grainIdx >= 0) setGrainMatrix(ant.grainIdx, ant.x + ant.sdir * 0.34, ant.y + 0.11, 0.35, 0.78, ant.wob);
         return;
       }
 
@@ -553,7 +682,7 @@
           ant.carry = null;
           if (stored % 3 === 0) spawnHatch();
         }
-        ant.state = 'wander'; ant.wait = 0.4;
+        ant.state = 'wander'; ant.job = null; ant.wait = 0.4;
       }
 
       if (ant.wait > 0) { ant.wait -= dt; }
@@ -632,14 +761,21 @@
         // wake the ants as soon as the food is close to the sand
         if (!f.called && f.y < 7.2) {
           f.called = true;
-          const free = ants.filter(a => a.state === 'wander' && !a.onSurface);
+          const free = ants.filter(a => a.state === 'wander' && !a.onSurface && !a.job);
           free.sort(() => Math.random() - 0.5);
           let sent = 0;
           for (const a of free) {
             if (sent >= 3) break;
-            routeTo(a, 0); a.state = 'fetch'; a.targetFood = f; a.wait = 0; sent++;
+            routeTo(a, 0); a.state = 'fetch'; a.job = 'food'; a.targetFood = f; a.wait = 0; sent++;
           }
         }
+      }
+
+      // the colony keeps digging on its own
+      digTimer -= dt;
+      if (digTimer <= 0) {
+        digTimer = 5 + Math.random() * 5;
+        if (ants.filter(a => a.job === 'dig').length < 2) sendDiggers(1);
       }
 
       for (const a of ants) { updateAnt(a, dt); updateCarry(a); }
@@ -681,6 +817,7 @@
     newAnt(4, 'wander');
     // a welcome snack on the sand
     dropFood('crumb', -2.2, 0.3);
+    sendDiggers(2);
     toast('Welcome to the ant farm! Tap the sand to drop food.', 3.2);
   </script>
 </body>
