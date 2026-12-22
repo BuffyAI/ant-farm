@@ -333,6 +333,36 @@
     pit.position.set((DIG_X0 + DIG_X1) / 2, SURF_Y + 0.006, DIG_Z);
     scene.add(pit);
 
+    // ---------- grains embedded in the soil wall (deep dig site at the left chamber) ----------
+    const WN = 110;
+    const wallMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.036, 0),
+      new THREE.MeshStandardMaterial({ color: 0xb98f5b, roughness: 0.95 }), WN);
+    wallMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(wallMesh);
+    const wxs = new Float32Array(WN), wys = new Float32Array(WN), ws = new Uint8Array(WN);
+    const wd = rnd(555);
+    function setWallMatrix(i, x, y, z, sc, ry) {
+      dummyM.position.set(x, y, z);
+      dummyM.rotation.set(0.3 * (i % 3), ry, 0.4 * (i % 2));
+      dummyM.scale.setScalar(sc);
+      dummyM.updateMatrix();
+      wallMesh.setMatrixAt(i, dummyM.matrix);
+      wallMesh.instanceMatrix.needsUpdate = true;
+    }
+    for (let i = 0; i < WN; i++) {
+      const a = wd() * 6.28, r = Math.sqrt(wd()) * 1.15;
+      wxs[i] = NODES[5][0] + Math.cos(a) * r;
+      wys[i] = NODES[5][1] + Math.sin(a) * r * 0.85;
+      if (wys[i] < 0.35) wys[i] = 0.35 + wd() * 0.4;
+      ws[i] = 0;
+      setWallMatrix(i, wxs[i], wys[i], 1.63, 0.55 + wd() * 0.5, wd() * 3);
+    }
+    let deepDug = 0;
+    const pit2 = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24),
+      new THREE.MeshBasicMaterial({ color: 0x2a1a0e, transparent: true, opacity: 0.0, depthWrite: false }));
+    pit2.position.set(NODES[5][0], NODES[5][1], 1.62);
+    scene.add(pit2);
+
     // wooden base
     const wood = new THREE.Mesh(new THREE.BoxGeometry(TW + 0.9, 0.6, TD + 0.8),
       new THREE.MeshStandardMaterial({ color: 0x6b4326, roughness: 0.7 }));
@@ -524,6 +554,18 @@
       return sent;
     }
 
+    function sendDeepDiggers(n) {
+      const free = ants.filter(a => a.state === 'wander' && !a.onSurface && !a.job);
+      free.sort(() => Math.random() - 0.5);
+      let sent = 0;
+      for (const a of free) {
+        if (sent >= n) break;
+        routeTo(a, 5);
+        a.state = 'deepGo'; a.job = 'deep'; a.wait = 0; sent++;
+      }
+      return sent;
+    }
+
     // ---------- drop food ----------
     function dropFood(type, x, z) {
       const d = FOOD[type];
@@ -588,9 +630,9 @@
     });
     document.getElementById('digBtn').addEventListener('click', (e) => {
       e.stopPropagation();
-      const n = sendDiggers(2);
+      const n = sendDiggers(1) + sendDeepDiggers(2);
       if (n === 0) toast('All ants are busy right now.', 1.6);
-      else toast('Dig! The ants are grabbing grains of sand.', 1.8);
+      else toast('Dig! Some ants dig the sand, some dig the soil wall.', 1.9);
     });
 
     // ---------- update ----------
@@ -608,9 +650,10 @@
         let tx = 0;
         if (ant.state === 'surfaceGo') {
           if (ant.job === 'dig') tx = ant.digX;
+          else if (ant.job === 'deep') tx = ant.grainIdx >= 0 ? MOUND_X : 0;
           else { const f = ant.targetFood; tx = (f && !f.taken && f.landed) ? f.x : 0; }
         } else if (ant.state === 'surfaceBack') {
-          if (ant.job === 'dig' && ant.grainIdx >= 0) tx = MOUND_X;
+          if ((ant.job === 'dig' || ant.job === 'deep') && ant.grainIdx >= 0) tx = MOUND_X;
         }
         const sp = ant.carry ? 1.0 : 1.35;
         const dx = tx - ant.x;
@@ -636,15 +679,23 @@
           ant.state = 'surfaceBack';
         } else {
           // at the end of a surfaceBack walk
-          if (ant.job === 'dig' && ant.grainIdx >= 0) {
+          if ((ant.job === 'dig' || ant.job === 'deep') && ant.grainIdx >= 0) {
             // drop the grain on the growing mound
             const i = ant.grainIdx; ant.grainIdx = -1;
             const row = Math.floor(moundCount / 9), col = moundCount % 9;
             const mx = MOUND_X + (col - 4) * 0.062 + (Math.random() - 0.5) * 0.03;
             const mz = MOUND_Z + ((row % 3) - 1) * 0.075 + (Math.random() - 0.5) * 0.03;
             const my = SURF_Y + 0.05 + row * 0.045 + Math.random() * 0.012;
-            setGrainMatrix(i, mx, my, mz, 0.8 + Math.random() * 0.4, Math.random() * 3);
-            gs[i] = 2; moundCount++;
+            if (ant.job === 'deep') {
+              setWallMatrix(i, mx, my - 0.02, mz, 0.6 + Math.random() * 0.4, Math.random() * 3);
+              ws[i] = 2; deepDug++;
+              pit2.material.opacity = Math.min(0.9, deepDug * 0.07);
+              pit2.scale.setScalar(0.6 + Math.min(0.8, deepDug * 0.03));
+            } else {
+              setGrainMatrix(i, mx, my, mz, 0.8 + Math.random() * 0.4, Math.random() * 3);
+              gs[i] = 2;
+            }
+            moundCount++;
             dug++; el.dug.textContent = String(dug);
             pit.material.opacity = Math.min(0.85, dug * 0.035);
             pit.scale.setScalar(0.7 + Math.min(0.9, dug * 0.04));
@@ -665,7 +716,10 @@
         // place on the sand
         g.position.set(ant.x, ant.y + 0.06, 0.35);
         g.rotation.y = ant.sdir > 0 ? 0 : Math.PI;
-        if (ant.grainIdx >= 0) setGrainMatrix(ant.grainIdx, ant.x + ant.sdir * 0.34, ant.y + 0.11, 0.35, 0.78, ant.wob);
+        if (ant.grainIdx >= 0) {
+          if (ant.job === 'deep') setWallMatrix(ant.grainIdx, ant.x + ant.sdir * 0.3, ant.y + 0.1, 0.35, 0.7, ant.wob);
+          else setGrainMatrix(ant.grainIdx, ant.x + ant.sdir * 0.34, ant.y + 0.11, 0.35, 0.78, ant.wob);
+        }
         return;
       }
 
@@ -689,7 +743,24 @@
       if (ant.wait > 0) { ant.wait -= dt; }
       else {
         if (ant.path.length === 0) {
-          if (ant.state === 'fetch') {
+          if (ant.state === 'surfaceGo') {
+            // stepping onto the sand next frame
+          } else if (ant.state === 'deepGo') {
+            if (ant.node === 5) {
+              // pull a grain of soil out of the wall
+              let best = -1, bd = 0.85;
+              for (let i = 0; i < WN; i++) {
+                if (ws[i] !== 0) continue;
+                const d = Math.hypot(wxs[i] - ant.x, wys[i] - ant.y);
+                if (d < bd) { bd = d; best = i; }
+              }
+              if (best >= 0) { ant.grainIdx = best; ws[best] = 1; ant.state = 'deepUp'; ant.path = bfs(5, 0); }
+              else { ant.job = null; ant.state = 'wander'; }
+            } else routeTo(ant, 5);
+          } else if (ant.state === 'deepUp') {
+            if (ant.node === 0) ant.state = 'surfaceGo';
+            else routeTo(ant, 0);
+          } else if (ant.state === 'fetch') {
             if (ant.node === 0) {
               ant.state = 'surfaceGo'; ant.onSurface = false;
               return;
@@ -716,6 +787,11 @@
             ant.wob += dt * 20;
           }
         }
+      }
+
+      // carried grain of soil shows on the front face too
+      if (ant.state === 'deepUp' && ant.grainIdx >= 0) {
+        setWallMatrix(ant.grainIdx, ant.x + Math.cos(ant.ang) * 0.3, ant.y + Math.sin(ant.ang) * 0.3, ZFACE + 0.02, 0.7, ant.wob);
       }
 
       // place on the front face
@@ -776,7 +852,9 @@
       digTimer -= dt;
       if (digTimer <= 0) {
         digTimer = 5 + Math.random() * 5;
-        if (ants.filter(a => a.job === 'dig').length < 2) sendDiggers(1);
+        if (ants.filter(a => a.job === 'dig' || a.job === 'deep').length < 3) {
+          if (Math.random() < 0.5) sendDiggers(1); else sendDeepDiggers(1);
+        }
       }
 
       for (const a of ants) { updateAnt(a, dt); updateCarry(a); }
@@ -819,6 +897,7 @@
     // a welcome snack on the sand
     dropFood('crumb', -2.2, 0.3);
     sendDiggers(2);
+    sendDeepDiggers(1);
     toast('Welcome to the ant farm! Tap the sand to drop food.', 3.2);
   </script>
 </body>
