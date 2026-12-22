@@ -252,7 +252,7 @@
       mesh.frustumCulled = false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       scene.add(mesh);
-      const part = { mesh, colW: new THREE.Color(colW), colQ: new THREE.Color(colQ), local, staticM: typeof local === 'function' ? null : local, queenOnly: !!opt.queenOnly };
+      const part = { mesh, colW: new THREE.Color(colW), colQ: new THREE.Color(colQ), local: typeof local === 'function' ? local : null, staticM: typeof local === 'function' ? null : local, queenOnly: !!opt.queenOnly };
       partList.push(part);
       return part;
     }
