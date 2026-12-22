@@ -70,7 +70,7 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.18;
+    renderer.toneMappingExposure = 1.02;
     document.body.insertBefore(renderer.domElement, document.body.firstChild);
 
     const scene = new THREE.Scene();
@@ -78,13 +78,13 @@
     scene.fog = new THREE.Fog(0x18100a, 30, 55);
 
     const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 90);
-    const TARGET = new THREE.Vector3(0, 3.7, 0);
+    const TARGET = new THREE.Vector3(0, 3.5, 0);
     let camYaw = 0.26, camYawTarget = 0.26, camZoom = 1;
 
-    scene.add(new THREE.HemisphereLight(0xfff3dc, 0x5e4026, 1.35));
-    const sun = new THREE.DirectionalLight(0xfff0d2, 1.9);
+    scene.add(new THREE.HemisphereLight(0xfff3dc, 0x4a3018, 0.8));
+    const sun = new THREE.DirectionalLight(0xfff0d2, 1.25);
     sun.position.set(-6, 13, 9); scene.add(sun);
-    const fill = new THREE.DirectionalLight(0xffd9a8, 0.55);
+    const fill = new THREE.DirectionalLight(0xffd9a8, 0.3);
     fill.position.set(7, 5, 11); scene.add(fill);
     const underLight = new THREE.PointLight(0xffe0b0, 14, 12, 1.6);
     underLight.position.set(0, 2.4, 5); scene.add(underLight);
@@ -125,10 +125,10 @@
         _m.makeTranslation((i - GX / 2 + 0.5) * CS, (j + 0.5) * CS, (k - GZ / 2 + 0.5) * CS);
         voxMesh.setMatrixAt(key, _m);
         let cr, cg, cb;
-        if (j === TOP) { cr = 0.87; cg = 0.76; cb = 0.56; }
+        if (j === TOP) { cr = 0.8; cg = 0.68; cb = 0.47; }
         else {
           const t = j / (TOP - 1);
-          cr = 0.56 - 0.22 * t; cg = 0.41 - 0.17 * t; cb = 0.26 - 0.12 * t;
+          cr = 0.46 - 0.2 * t; cg = 0.32 - 0.15 * t; cb = 0.19 - 0.1 * t;
         }
         const v = (r() - 0.5) * 0.11;
         if (r() < 0.06) { cr += 0.16; cg += 0.14; cb += 0.11; }   // pebble
@@ -140,7 +140,7 @@
     function hideVoxel(key) { voxMesh.setMatrixAt(key, ZERO_M); voxMesh.instanceMatrix.needsUpdate = true; }
 
     // a faint warm glow in front of the nest so the carved tunnels read well
-    const nestLight = new THREE.PointLight(0xffc98a, 3.0, 7.5, 1.3);
+    const nestLight = new THREE.PointLight(0xffc98a, 1.1, 6.0, 1.4);
     nestLight.position.set(0.25, 3.8, 2.05);
     scene.add(nestLight);
 
@@ -768,7 +768,7 @@
       const yaw = camYaw + Math.sin(t * 0.2) * 0.035;
       const aspect = window.innerWidth / window.innerHeight;
       const tanHalf = Math.tan((camera.fov * Math.PI / 180) / 2);
-      const R = Math.max(5.15 / tanHalf, 6.2 / (tanHalf * aspect)) * camZoom;
+      const R = Math.max(5.55 / tanHalf, 6.6 / (tanHalf * aspect)) * camZoom;
       const elev = 0.24;
       camera.position.set(
         TARGET.x + Math.sin(yaw) * Math.cos(elev) * R,
