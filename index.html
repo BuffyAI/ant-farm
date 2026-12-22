@@ -78,7 +78,7 @@
     scene.fog = new THREE.Fog(0x18100a, 30, 55);
 
     const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 90);
-    const TARGET = new THREE.Vector3(0, 3.5, 0);
+    const TARGET = new THREE.Vector3(0, 3.35, 0);
     let camYaw = 0.26, camYawTarget = 0.26, camZoom = 1;
 
     scene.add(new THREE.HemisphereLight(0xfff3dc, 0x4a3018, 0.8));
@@ -132,7 +132,7 @@
         }
         const v = (r() - 0.5) * 0.11;
         if (r() < 0.06) { cr += 0.16; cg += 0.14; cb += 0.11; }   // pebble
-        _c.setRGB(Math.max(0, cr + v), Math.max(0, cg + v * 0.9), Math.max(0, cb + v * 0.8));
+        _c.setRGB(Math.max(0, cr + v), Math.max(0, cg + v * 0.9), Math.max(0, cb + v * 0.8), THREE.SRGBColorSpace);
         voxMesh.setColorAt(key, _c);
       }
       voxMesh.instanceColor.needsUpdate = true;
@@ -768,7 +768,7 @@
       const yaw = camYaw + Math.sin(t * 0.2) * 0.035;
       const aspect = window.innerWidth / window.innerHeight;
       const tanHalf = Math.tan((camera.fov * Math.PI / 180) / 2);
-      const R = Math.max(5.55 / tanHalf, 6.6 / (tanHalf * aspect)) * camZoom;
+      const R = Math.max(6.0 / tanHalf, 7.0 / (tanHalf * aspect)) * camZoom;
       const elev = 0.24;
       camera.position.set(
         TARGET.x + Math.sin(yaw) * Math.cos(elev) * R,
