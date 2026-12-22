@@ -653,7 +653,7 @@
       const aspect = window.innerWidth / window.innerHeight;
       const tanHalf = Math.tan((camera.fov * Math.PI / 180) / 2);
       const R = Math.max(5.5 / tanHalf, 6.9 / (tanHalf * aspect));
-      const elev = 0.14;
+      const elev = 0.27;
       camera.position.set(
         TARGET.x + Math.sin(yaw) * Math.cos(elev) * R,
         TARGET.y + Math.sin(elev) * R,
