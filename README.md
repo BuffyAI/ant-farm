@@ -22,3 +22,10 @@ A cute 3D ant colony in a glass tank. Drop food on the sand and watch the ants c
 
 - `index.html` — the whole game.
 - `README.md` — this file.
+
+## Updates (v2)
+
+- The terrarium now has dirt, four plants, grass tufts, stones and grass along the sand.
+- The sand top is made of **520 individual grains**. Ants dig loose grains from a dig area on the left, carry them one at a time and pile them on a mound on the right. The dark pit under the dig area grows as they dig.
+- `Dig!` button sends two more ants to dig. Ants also dig on their own.
+- HUD shows Food, Grains dug and Ants.
