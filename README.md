@@ -24,3 +24,9 @@ A living ant colony in a glass terrarium. It starts with one queen. She digs her
 
 - `index.html` — the whole game.
 - `README.md` — this file.
+
+## Blender ant models
+
+`models/AntWorker.glb` and `models/AntQueen.glb` are smooth ant models made in Blender 5.3 from a Python script (`buffy-models/blender/make_ants.py`): gaster with dark stripes, waist, thorax, head, glossy compound eyes with a white glint, curved mandibles, elbowed antennae and six jointed legs. The queen is bigger, with a gold crown, a ruby and two pairs of see-through wings.
+
+In the game the same design is rebuilt from instanced parts (so every ant can move its own legs): the eyes, stripes, thorax humps and the queen's wings and ruby came from this pass.
