@@ -63,7 +63,7 @@
     scene.fog = new THREE.Fog(0x1c130c, 26, 46);
 
     const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 80);
-    const TARGET = new THREE.Vector3(0, 3.3, 0);
+    const TARGET = new THREE.Vector3(0, 3.5, 0);
     let camYaw = 0.22, camYawTarget = 0.22;
 
     scene.add(new THREE.HemisphereLight(0xfff3dc, 0x6b4a2e, 1.5));
@@ -652,7 +652,7 @@
       const yaw = camYaw + Math.sin(t * 0.22) * 0.05;
       const aspect = window.innerWidth / window.innerHeight;
       const tanHalf = Math.tan((camera.fov * Math.PI / 180) / 2);
-      const R = Math.max(4.4 / tanHalf, 6.6 / (tanHalf * aspect));
+      const R = Math.max(5.5 / tanHalf, 6.9 / (tanHalf * aspect));
       const elev = 0.14;
       camera.position.set(
         TARGET.x + Math.sin(yaw) * Math.cos(elev) * R,
